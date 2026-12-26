@@ -1,7 +1,8 @@
-# Wait for the coldplug to finish
+# Wait for the coldplug to finish; udevadm itself gives up after two minutes
 type = scripted
 command = /usr/lib/dinit/udev settle
 restart = false
+start-timeout = 0
 log-type = buffer
 depends-on: udevd
 depends-on: udev-trigger
