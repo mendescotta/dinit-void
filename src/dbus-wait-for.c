@@ -521,6 +521,10 @@ err_fd:
 
     if (addr) {
         conn = dbus_connection_open(addr, &derr);
+        /* dbus_bus_get does this by itself */
+        if (conn && !dbus_bus_register(conn, &derr)) {
+            errx(1, "could not register with the bus (%s)", derr.message);
+        }
     } else {
         conn = dbus_bus_get(bt, &derr);
     }
