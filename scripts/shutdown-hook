@@ -9,6 +9,7 @@
 if [ -z "$IS_CONTAINER" ]; then
 	msg "Saving random number generator seed..."
 	/usr/lib/dinit/seedrng
+	# shellcheck disable=SC2018,SC2019 # the values are ASCII: UTC or localtime
 	[ -n "$HARDWARECLOCK" ] && hwclock --systohc --$(echo "$HARDWARECLOCK" | tr A-Z a-z)
 fi
 

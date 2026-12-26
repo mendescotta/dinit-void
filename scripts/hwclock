@@ -5,6 +5,7 @@
 [ -n "$IS_CONTAINER" ] && exit 0
 if [ -n "$HARDWARECLOCK" ]; then
 	msg "Setting up RTC to '$HARDWARECLOCK'..."
+	# shellcheck disable=SC2018,SC2019 # the values are ASCII: UTC or localtime
 	TZ=$TIMEZONE hwclock --systz --$(echo "$HARDWARECLOCK" | tr A-Z a-z) --noadjfile || fail "hwclock"
 fi
 exit 0
