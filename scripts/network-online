@@ -19,7 +19,7 @@ get_interfaces() {
 }
 
 interfaces=${INTERFACES:-$(get_interfaces)}
-# Timeout should be handled by dinit direcly
+# Timeout should be handled by dinit directly
 # Failure to break from loop = offline
 while true; do
     carriers=0
