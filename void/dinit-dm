@@ -11,7 +11,7 @@ lightdm)
 	;;
 gdm)
 	if [ ! -d /run/gdm ]; then
-		mkdir -m0711 -p /run/gdm
+		mkdir -m0711 /run/gdm
 		chown root:gdm /run/gdm
 	fi
 	;;
