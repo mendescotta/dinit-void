@@ -1,9 +1,8 @@
 # dinit-void
 
 Void Linux booted by [dinit](https://github.com/davmac314/dinit): early boot, shutdown and the
-service files for Void's daemons. Packaged in the [voidlab](https://github.com/mendescotta/voidlab)
-overlay as `dinit-void` (dinit is PID 1) and `dinit-void-core` (boots dinit from a second boot entry
-on a runit host, for testing).
+service files for Void's daemons. dinit can take the place of runit, or boot from a second boot entry
+next to it.
 
 It does what runit's stage 1 and 3 do on Void, with the same configuration: `/etc/rc.conf`
 (`KEYMAP`, `FONT`, `TTYS`, `HARDWARECLOCK`, `TIMEZONE`, `CGROUP_MODE`), `/etc/hostname`, `/etc/fstab`,
@@ -35,9 +34,51 @@ At shutdown dinit stops the services and kills what is left, then `/usr/lib/dini
 runs `/etc/rc.shutdown`, saves the random seed and the clock, writes wtmp, unmounts and closes LVM
 and dm-crypt, in Void's order.
 
-`make` builds the helpers, `make check` validates the service graph (`dinit-check`) and the scripts,
-`make install` installs everything both packages share, `make install-init` makes dinit PID 1 and
-owner of `shutdown`/`halt`/`poweroff`/`reboot`, `make install-alongside` adds the second-entry glue.
+## Install
+
+On a Void system that runs runit:
+
+```sh
+sudo xbps-install -S base-devel pkg-config dbus-devel dinit
+make
+sudo make install install-alongside
+```
+
+This changes nothing that runit uses. It adds `/usr/lib/dinit`, `/usr/lib/dinit.d`, `/etc/dinit.d`,
+helpers in `/usr/libexec`, and `/etc/profile.d/editor.sh`, which makes `nano` the editor when `EDITOR`
+is not set. `make check` checks the scripts and the service graph; it needs `shellcheck` and `dinit`.
+
+No service is enabled yet, not even a login prompt. Link what you need, for example:
+
+```sh
+sudo ln -s ../agetty-tty1 /etc/dinit.d/boot.d/
+sudo ln -s ../dhcpcd /etc/dinit.d/boot.d/          # or ../NetworkManager
+```
+
+**Next to runit.** Start with this one. Add `init=/usr/libexec/dinit-alongside-init` to the kernel
+command line, for one boot in the boot loader's editor or in a second boot entry. For that boot only,
+`shutdown`, `halt`, `poweroff` and `reboot` are dinit's. To go back to runit, boot without the option.
+
+**In place of runit.** Once the above boots and lets you log in:
+
+```sh
+sudo make install-init
+sudo runit-init 6          # reboot; the reboot command already belongs to dinit
+```
+
+This replaces `init`, `shutdown`, `halt`, `poweroff` and `reboot` in `/usr/bin`, which belong to the
+`runit-void` package, and adds `soft-reboot`. An update of `runit-void` puts runit's back.
+
+To go back to runit:
+
+```sh
+sudo xbps-install -f runit-void
+sudo rm /usr/bin/soft-reboot
+sudo dinit-reboot          # the reboot command already belongs to runit
+```
+
+If dinit does not boot, add `init=/usr/bin/runit-init` to the kernel command line and do the same,
+with `sudo reboot` at the end. The services enabled for runit in `/var/service` were never touched.
 
 ## Where it comes from
 

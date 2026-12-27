@@ -257,9 +257,6 @@ static int cgr_check(FILE *f, uint32_t pid) {
     char *ln;
     size_t plen;
     int oth = 0;
-    if (!f) {
-        return 0;
-    }
     snprintf(buf2, sizeof(buf2), "%u", pid);
     plen = strlen(buf2);
     while ((ln = fgets(buf, sizeof(buf), f))) {
@@ -268,12 +265,10 @@ static int cgr_check(FILE *f, uint32_t pid) {
             continue;
         }
         if (!ln[plen] || (ln[plen] == '\n')) {
-            fclose(f);
             return oth + 1;
         }
         oth = 1;
     }
-    fclose(f);
     return 0;
 }
 #endif
@@ -526,6 +521,10 @@ err_fd:
 
     if (addr) {
         conn = dbus_connection_open(addr, &derr);
+        /* dbus_bus_get does this by itself */
+        if (conn && !dbus_bus_register(conn, &derr)) {
+            errx(1, "could not register with the bus (%s)", derr.message);
+        }
     } else {
         conn = dbus_bus_get(bt, &derr);
     }
@@ -557,6 +556,7 @@ err_fd:
         /* now open the filesystem */
         cgr_fd = cgr_fsopen();
         if (!cgr_fd) {
+            cgr_fd = -1;
             goto no_cgr;
         }
         if (cgr_fd < 0) {

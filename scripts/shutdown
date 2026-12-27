@@ -43,7 +43,10 @@ time=$1
 message="${*:-system is going down}"
 
 if [ "$action" = cancel ]; then
-	[ -r "$PIDFILE" ] && kill "$(cat "$PIDFILE")"
+	if [ -r "$PIDFILE" ]; then
+		kill "$(cat "$PIDFILE")"
+		rm -f "$PIDFILE"
+	fi
 	if [ -e /etc/nologin ] && ! [ -s /etc/nologin ]; then
 		rm /etc/nologin
 	fi
@@ -52,15 +55,18 @@ if [ "$action" = cancel ]; then
 fi
 [ "$action" = single ] && single
 
-touch "$PIDFILE" 2>/dev/null || abort "Not enough permissions to execute ${0##*/}"
-echo $$ > "$PIDFILE"
-
 case "$time" in
 now) time=0 ;;
 +*) time=${time#+} ;;
 *:*) abort "absolute time is not implemented" ;;
 *) abort "invalid time" ;;
 esac
+case "$time" in
+"" | *[!0-9]*) abort "invalid time" ;;
+esac
+
+touch "$PIDFILE" 2>/dev/null || abort "Not enough permissions to execute ${0##*/}"
+echo $$ > "$PIDFILE"
 
 for break in 5 0; do
 	[ "$time" -gt "$break" ] || continue
@@ -77,4 +83,5 @@ done
 
 printf '%s NOW\n' "$message" | wall
 
+rm -f "$PIDFILE"
 $action

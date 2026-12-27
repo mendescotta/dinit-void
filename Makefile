@@ -17,6 +17,8 @@ DAEMONS = dhcpcd sshd ssh-keygen dbus elogind polkitd NetworkManager lightdm gdm
 	spice-vdagentd power-profiles-daemon switcheroo-control wpa_supplicant acpid bluetoothd rtkit upower
 TTYS = tty1 tty2 tty3 tty4 tty5 tty6 ttyS0
 PROGS = seedrng halt dbus-wait-for
+SHELLFILES = scripts/functions $(SCRIPTS:%=scripts/%) misc/modules-load void/agetty-default void/alongside-cmd \
+	void/dinit-alongside-init void/dinit-dbus void/dinit-dm void/editor.sh void/ssh-keygen
 
 all: $(PROGS)
 
@@ -57,16 +59,20 @@ install-alongside:
 	install -m755 void/alongside-cmd $(DESTDIR)$(DINITLIB)/alongside/halt
 
 check:
-	sh -n scripts/functions && for s in $(SCRIPTS); do sh -n scripts/$$s || exit 1; done
-	if command -v shellcheck >/dev/null; then shellcheck -s sh -e SC1091,SC2086,SC2046 scripts/*; fi
-	# the service graph: every service, its dependencies and options (dinit-check cannot see the
-	# commands under the staging root, so only those "could not stat" warnings are ignored)
+	for s in $(SHELLFILES); do sh -n $$s || exit 1; done
+	if command -v shellcheck >/dev/null; then shellcheck -s sh -e SC1091,SC2086,SC2046 $(SHELLFILES); \
+	else echo "shellcheck: not installed, skipped"; fi
+	# the service graph: every service, its dependencies and options. Paths to our own files are pointed
+	# at the staging root, so they must exist; the daemons of other packages may be missing
 	if command -v dinit-check >/dev/null; then \
 		t=$$(mktemp -d) && $(MAKE) -s install DESTDIR=$$t >/dev/null && \
+		find $$t$(DINITSRV) $$t$(DINITETC) -type f -exec sed -i -E \
+			"s#([:=] *)($(DINITETC)/boot\.d|$(DINITLIB)/|$(LIBEXEC)/(dinit-|dbus-wait-for))#\1$$t\2#" {} + && \
 		out=$$(dinit-check -d $$t$(DINITSRV) -d $$t$(DINITETC) boot recovery single network-online \
-			$$(ls $$t$(DINITETC) | grep -v '^boot\.d$$') 2>&1 | grep -v -e 'could not stat' -e '^Checking service' \
+			$$(ls $$t$(DINITETC) | grep -v '^boot\.d$$') 2>&1 | grep -v -e "could not stat.* '/usr/" -e '^Checking service' \
 			-e '^Performing secondary' -e '^Secondary checks complete' -e '^One or more errors'); \
-		rm -rf $$t; if [ -n "$$out" ]; then echo "$$out"; exit 1; fi; echo "dinit-check: service graph ok"; fi
+		rm -rf $$t; if [ -n "$$out" ]; then echo "$$out"; exit 1; fi; echo "dinit-check: service graph ok"; \
+	else echo "dinit-check: not installed, skipped"; fi
 
 clean:
 	rm -f $(PROGS)

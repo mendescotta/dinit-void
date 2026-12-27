@@ -16,7 +16,8 @@ trigger)
 	;;
 settle)
 	msg "Waiting for devices to settle..."
-	exec udevadm settle
+	# like runit, boot goes on without a device that hangs
+	udevadm settle || msg_warn "some devices did not settle"
 	;;
 esac
 exit 0
